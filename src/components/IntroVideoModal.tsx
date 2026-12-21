@@ -30,7 +30,7 @@ interface IntroChapter {
   label: string;
   title: string;
   caption: string;
-  estimatedSec: number;
+  estimatedSec: 11number;
 }
 
 const CHAPTERS: IntroChapter[] = [
@@ -40,7 +40,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Witaj w aplikacji Rytm',
     caption:
       'Cześć! Ta aplikacja została stworzona dla osób ćwiczących, aby wspomóc je podczas codziennych ćwiczeń. W kilku krótkich ujęciach pokażę Ci wszystkie jej możliwości — na prawdziwych widokach z aplikacji.',
-    estimatedSec: 13,
+    estimatedSec: 16,
   },
   {
     id: 'manual-plan',
@@ -48,7 +48,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Twój własny Plan na dziś',
     caption:
       'Na głównym ekranie widzisz aktualną godzinę i wyłącznie własne ćwiczenia — bez żadnych losowych planów. Zapisz sobie te ćwiczenia, które codziennie pragniesz wykonywać i które czujesz, i przede wszystkim, które wiesz, jakie zmiany wprowadzają w Twoim życiu.',
-    estimatedSec: 16,
+    estimatedSec: 12,
   },
   {
     id: 'water',
@@ -56,7 +56,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Przypomnienie o piciu wody',
     caption:
       'Jednym przełącznikiem włączysz delikatne przypomnienie o wodzie. Co trzydzieści lub sześćdziesiąt minut usłyszysz jedno ciche piknięcie w godzinach dziennych i możesz wygodnie zliczać wypite szklanki.',
-    estimatedSec: 13,
+    estimatedSec: 24,
   },
   {
     id: 'random-window',
@@ -64,7 +64,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Wdzięczność i wewnętrzny uśmiech w losowych godzinach',
     caption:
       'W zakładce Losowe ustawisz bezpieczny przedział dzienny, na przykład od ósmej do dwudziestej, dla przypomnień o wdzięczności na dany moment i wewnętrznym uśmiechu. Chodzi o to, aby w ciągu dnia przypominać sobie o tych rzeczach w sposób randomowy, żeby stało się to naszą codziennością. Możesz wybrać, czy przypomnienie ma być tylko dźwiękiem, czy dźwiękiem razem z ekranem — a w nocy zawsze panuje cisza.',
-    estimatedSec: 21,
+    estimatedSec: 14,
   },
   {
     id: 'sounds',
@@ -72,7 +72,7 @@ const CHAPTERS: IntroChapter[] = [
     title: '4 ciche śmiechy i 10 subtelnych dźwięków',
     caption:
       'Dla wewnętrznego uśmiechu czekają cztery ciche, delikatne dźwięki typu śmiech — w tym subtelne ha ha. Oprócz tego masz dziesięć bardzo spokojnych i cichych dźwięków do pozostałych ćwiczeń.',
-    estimatedSec: 13,
+    estimatedSec: 17,
   },
   {
     id: 'wake-alarm',
@@ -80,7 +80,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Poranny budzik z piosenką i inspiracją',
     caption:
       'Aplikacja służy też jako pełnoprawny budzik. Ma ustawioną główną piosenkę z YouTube — Hej miśki, czas wstać. Pozwala też wkleić własny utwór albo wybrać jeden z dziesięciu standardowych budzików. Przy każdym dzwonieniu zobaczysz na ekranie losową inspirację na dziś.',
-    estimatedSec: 18,
+    estimatedSec: 14,
   },
   {
     id: 'meetings',
@@ -88,7 +88,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Nowe ćwiczenia poznasz na spotkaniach',
     caption:
       'W bazie znajdziesz sześć prostych ćwiczeń na start i możesz dodawać własne z indywidualnym opisem. Aplikacja nie zastępuje żywej praktyki — jeśli zechcesz poznać nowe ćwiczenia albo nie wiesz, jakie wybrać, dowiesz się tego na spotkaniach.',
-    estimatedSec: 15,
+    estimatedSec: 16,
   },
   {
     id: 'let-go',
