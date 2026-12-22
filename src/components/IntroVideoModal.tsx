@@ -40,7 +40,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Witaj w aplikacji Rytm',
     caption:
       'Cześć! Ta aplikacja została stworzona dla osób ćwiczących, aby wspomóc je podczas codziennych ćwiczeń. W kilku krótkich ujęciach pokażę Ci wszystkie jej możliwości — na prawdziwych widokach z aplikacji.',
-    estimatedSec: 11,
+    estimatedSec: 13,
   },
   {
     id: 'manual-plan',
@@ -56,7 +56,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Przypomnienie o piciu wody',
     caption:
       'Jednym przełącznikiem włączysz delikatne przypomnienie o wodzie. Co trzydzieści lub sześćdziesiąt minut usłyszysz jedno ciche piknięcie w godzinach dziennych i możesz wygodnie zliczać wypite szklanki.',
-    estimatedSec: 12,
+    estimatedSec: 13,
   },
   {
     id: 'random-window',
@@ -64,7 +64,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Wdzięczność i wewnętrzny uśmiech w losowych godzinach',
     caption:
       'W zakładce Losowe ustawisz bezpieczny przedział dzienny, na przykład od ósmej do dwudziestej, dla przypomnień o wdzięczności na dany moment i wewnętrznym uśmiechu. Chodzi o to, aby w ciągu dnia przypominać sobie o tych rzeczach w sposób randomowy, żeby stało się to naszą codziennością. Możesz wybrać, czy przypomnienie ma być tylko dźwiękiem, czy dźwiękiem razem z ekranem — a w nocy zawsze panuje cisza.',
-    estimatedSec: 24,
+    estimatedSec: 21,
   },
   {
     id: 'sounds',
@@ -72,15 +72,15 @@ const CHAPTERS: IntroChapter[] = [
     title: '4 ciche śmiechy i 10 subtelnych dźwięków',
     caption:
       'Dla wewnętrznego uśmiechu czekają cztery ciche, delikatne dźwięki typu śmiech — w tym subtelne ha ha. Oprócz tego masz dziesięć bardzo spokojnych i cichych dźwięków do pozostałych ćwiczeń.',
-    estimatedSec: 14,
+    estimatedSec: 13,
   },
   {
     id: 'wake-alarm',
     label: 'Budzik',
     title: 'Poranny budzik z piosenką i inspiracją',
     caption:
-      'Aplikacja służy też jako pełnoprawny budzik. Ma ustawioną główną piosenkę z YouTube — Hej miśki, czas wstać. Pozwala też wkleić własny utwór albo wybrać jeden z dziesięciu standardowych budzików. Przy każdym dzwonieniu zobaczysz na ekranie losową inspirację na dziś.',
-    estimatedSec: 17,
+      'Aplikacja służy też jako pełnoprawny budzik. Ma ustawioną główną piosenkę — Hej miśki, czas wstać. Pozwala też wkleić własny utwór albo wybrać jeden z dziesięciu standardowych budzików. Przy każdym dzwonieniu zobaczysz na ekranie losową inspirację na dziś.',
+    estimatedSec: 18,
   },
   {
     id: 'meetings',
@@ -88,7 +88,7 @@ const CHAPTERS: IntroChapter[] = [
     title: 'Nowe ćwiczenia poznasz na spotkaniach',
     caption:
       'W bazie znajdziesz sześć prostych ćwiczeń na start i możesz dodawać własne z indywidualnym opisem. Aplikacja nie zastępuje żywej praktyki — jeśli zechcesz poznać nowe ćwiczenia albo nie wiesz, jakie wybrać, dowiesz się tego na spotkaniach.',
-    estimatedSec: 14,
+    estimatedSec: 15,
   },
   {
     id: 'let-go',
@@ -100,33 +100,9 @@ const CHAPTERS: IntroChapter[] = [
   },
 ];
 
-// Opcjonalne nagrania lektora: public/audio/intro_<id>.mp3. Bez nich lektorem jest
-// syntezator mowy telefonu/przeglądarki (pl-PL), a w ostateczności same napisy.
-const ttsUrlCache = new Map<string, string>();
-const ttsInFlight = new Map<string, Promise<string>>();
-
+// The narration is recorded once and bundled with the app: public/lektor/<chapter id>.wav
 async function fetchChapterAudioUrl(chapter: IntroChapter): Promise<string> {
-  const cached = ttsUrlCache.get(chapter.id);
-  if (cached) return cached;
-  const existing = ttsInFlight.get(chapter.id);
-  if (existing) return existing;
-
-  const promise = (async () => {
-    try {
-      const res = await fetch(`${import.meta.env.BASE_URL}audio/intro_${chapter.id}.mp3`);
-      const type = res.headers.get('content-type') || '';
-      if (!res.ok || !type.startsWith('audio')) {
-        throw new Error('Brak gotowego nagrania lektora.');
-      }
-      const url = URL.createObjectURL(await res.blob());
-      ttsUrlCache.set(chapter.id, url);
-      return url;
-    } finally {
-      ttsInFlight.delete(chapter.id);
-    }
-  })();
-  ttsInFlight.set(chapter.id, promise);
-  return promise;
+  return `${import.meta.env.BASE_URL}lektor/${chapter.id}.wav`;
 }
 
 function formatClock(sec: number): string {
@@ -180,9 +156,6 @@ export const IntroVideoModal: React.FC<IntroVideoModalProps> = ({
       window.clearInterval(silentTimerRef.current);
       silentTimerRef.current = null;
     }
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current.onended = null;
@@ -198,13 +171,15 @@ export const IntroVideoModal: React.FC<IntroVideoModalProps> = ({
     };
   }, [stopTimersAndAudio]);
 
-  // Prefetch the next chapter in background so transitions are seamless
+  // Warm up the next chapter's file so transitions are seamless
   const prefetchNext = useCallback((idx: number) => {
     const next = CHAPTERS[idx + 1];
-    if (next && !ttsUrlCache.has(next.id)) {
-      void fetchChapterAudioUrl(next).catch(() => {
-        // Prefetch failure will surface cleanly when user reaches that chapter
-      });
+    if (next) {
+      void fetchChapterAudioUrl(next)
+        .then((url) => fetch(url))
+        .catch(() => {
+          // Prefetch failure will surface cleanly when user reaches that chapter
+        });
     }
   }, []);
 
@@ -266,7 +241,7 @@ export const IntroVideoModal: React.FC<IntroVideoModalProps> = ({
         audioRef.current.dataset.chapterId === chapter.id &&
         audioRef.current.src
       ) {
-        audioRef.current.volume = Math.max(0.25, Math.min(1, defaultVolume + 0.35));
+        audioRef.current.volume = Math.max(0.1, Math.min(1, defaultVolume));
         try {
           await audioRef.current.play();
           const tick = () => {
@@ -297,7 +272,7 @@ export const IntroVideoModal: React.FC<IntroVideoModalProps> = ({
         audio.dataset.chapterId = chapter.id;
         audio.src = url;
         audio.currentTime = 0;
-        audio.volume = Math.max(0.25, Math.min(1, defaultVolume + 0.35));
+        audio.volume = Math.max(0.1, Math.min(1, defaultVolume));
 
         audio.onloadedmetadata = () => {
           if (isMountedRef.current && Number.isFinite(audio.duration) && audio.duration > 0) {
@@ -332,45 +307,15 @@ export const IntroVideoModal: React.FC<IntroVideoModalProps> = ({
           rafRef.current = requestAnimationFrame(tick);
         };
         rafRef.current = requestAnimationFrame(tick);
-      } catch {
+      } catch (err) {
         if (!isMountedRef.current) return;
         setIsLoadingAudio(false);
-        if (!isPlayingRef.current) return;
-        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-          const synth = window.speechSynthesis;
-          const utter = new SpeechSynthesisUtterance(chapter.caption);
-          utter.lang = 'pl-PL';
-          utter.rate = 0.95;
-          utter.volume = Math.max(0.25, Math.min(1, defaultVolume + 0.35));
-          const voice = synth.getVoices().find((v) => v.lang.toLowerCase().startsWith('pl'));
-          if (voice) utter.voice = voice;
-          let finished = false;
-          const done = () => {
-            if (finished || !isMountedRef.current) return;
-            finished = true;
-            if (silentTimerRef.current !== null) {
-              window.clearInterval(silentTimerRef.current);
-              silentTimerRef.current = null;
-            }
-            window.setTimeout(() => {
-              if (isMountedRef.current && isPlayingRef.current) advanceToNextChapter();
-            }, 380);
-          };
-          utter.onend = done;
-          utter.onerror = (e) => {
-            // cancel() wywołane przy zmianie rozdziału nie może przeskakiwać dalej
-            if (e.error === 'canceled' || e.error === 'interrupted') return;
-            done();
-          };
-          setChapterDuration(chapter.estimatedSec);
-          const t0 = performance.now();
-          silentTimerRef.current = window.setInterval(() => {
-            setChapterProgress(Math.min(0.98, (performance.now() - t0) / 1000 / chapter.estimatedSec));
-          }, 80);
-          synth.speak(utter);
-          return;
-        }
-        startSilentTimer(chapter, 0);
+        const msg =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Nie udało się pobrać ludzkiego głosu z serwera.';
+        setAudioError(msg);
+        setIsPlaying(false);
       }
     },
     [advanceToNextChapter, chapterProgress, defaultVolume, prefetchNext, startSilentTimer, stopTimersAndAudio]

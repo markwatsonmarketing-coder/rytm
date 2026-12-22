@@ -16,6 +16,7 @@ import {AppSettings, CompletionLog, SoundId, WaterReminderSettings} from '../typ
 import {playChime, playWaterBeep} from '../utils/audio';
 import {getDateKey} from '../utils/scheduler';
 import {PWAInstallButton} from './PWAInstallButton';
+import {SoundLevelSlider} from './SoundLevelSlider';
 
 interface SettingsHistoryViewProps {
   settings: AppSettings;
@@ -23,6 +24,7 @@ interface SettingsHistoryViewProps {
   history: CompletionLog[];
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onUpdateWaterReminder: (patch: Partial<WaterReminderSettings>) => void;
+  onSoundLevel: (id: string, level: number) => void;
   onRequestNotifications: () => Promise<NotificationPermission | 'unsupported'>;
   onBuildBackupJson: () => string;
   onExportJson: () => void;
@@ -37,6 +39,7 @@ export const SettingsHistoryView: React.FC<SettingsHistoryViewProps> = ({
   history,
   onUpdateSettings,
   onUpdateWaterReminder,
+  onSoundLevel,
   onRequestNotifications,
   onBuildBackupJson,
   onExportJson,
@@ -231,6 +234,12 @@ export const SettingsHistoryView: React.FC<SettingsHistoryViewProps> = ({
               <Volume2 className="h-3.5 w-3.5" />
               Test pojedynczego piknięcia
             </button>
+            <SoundLevelSlider
+              name="piknięcie wody"
+              level={settings.soundLevels?.water}
+              onChange={(v) => onSoundLevel('water', v)}
+              onPreview={() => playWaterBeep(settings.volume)}
+            />
           </div>
 
           <div className="h-px bg-[#ececec] dark:bg-[#1c2d45]" />
@@ -249,14 +258,14 @@ export const SettingsHistoryView: React.FC<SettingsHistoryViewProps> = ({
               {LAUGH_SOUND_OPTIONS.map((opt) => {
                 const selected = settings.defaultSound === opt.id;
                 return (
+                  <div key={opt.id} className="min-w-0">
                   <button
-                    key={opt.id}
                     type="button"
                     onClick={() => {
                       onUpdateSettings({defaultSound: opt.id as SoundId});
                       playChime(opt.id as SoundId, settings.volume);
                     }}
-                    className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
                       selected
                         ? 'border-[#0c3f80] bg-[#e8f0fa] text-[#0c3f80] dark:border-[#6ec1e4] dark:bg-[#172c47] dark:text-[#e8eef6]'
                         : 'border-[#e5e5e5] bg-[#f7f9fc] text-[#3a3a3a] hover:bg-[#eef2f8] dark:border-[#1c2d45] dark:bg-[#0a1320] dark:text-[#c0d0e3]'
@@ -274,6 +283,13 @@ export const SettingsHistoryView: React.FC<SettingsHistoryViewProps> = ({
                       <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#7a8694]" />
                     )}
                   </button>
+                  <SoundLevelSlider
+                    name={opt.label}
+                    level={settings.soundLevels?.[opt.id]}
+                    onChange={(v) => onSoundLevel(opt.id, v)}
+                    onPreview={() => playChime(opt.id as SoundId, settings.volume)}
+                  />
+                  </div>
                 );
               })}
             </div>
@@ -293,14 +309,14 @@ export const SettingsHistoryView: React.FC<SettingsHistoryViewProps> = ({
               {QUIET_SOUND_OPTIONS.map((opt) => {
                 const selected = settings.defaultSound === opt.id;
                 return (
+                  <div key={opt.id} className="min-w-0">
                   <button
-                    key={opt.id}
                     type="button"
                     onClick={() => {
                       onUpdateSettings({defaultSound: opt.id as SoundId});
                       playChime(opt.id as SoundId, settings.volume);
                     }}
-                    className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
+                    className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${
                       selected
                         ? 'border-[#0c3f80] bg-[#e8f0fa] text-[#0c3f80] dark:border-[#6ec1e4] dark:bg-[#172c47] dark:text-[#e8eef6]'
                         : 'border-[#e5e5e5] bg-[#f7f9fc] text-[#3a3a3a] hover:bg-[#eef2f8] dark:border-[#1c2d45] dark:bg-[#0a1320] dark:text-[#c0d0e3]'
@@ -318,6 +334,13 @@ export const SettingsHistoryView: React.FC<SettingsHistoryViewProps> = ({
                       <Volume2 className="h-3.5 w-3.5 shrink-0 text-[#7a8694]" />
                     )}
                   </button>
+                  <SoundLevelSlider
+                    name={opt.label}
+                    level={settings.soundLevels?.[opt.id]}
+                    onChange={(v) => onSoundLevel(opt.id, v)}
+                    onPreview={() => playChime(opt.id as SoundId, settings.volume)}
+                  />
+                  </div>
                 );
               })}
             </div>
@@ -326,7 +349,7 @@ export const SettingsHistoryView: React.FC<SettingsHistoryViewProps> = ({
           <div>
             <div className="flex items-center justify-between text-sm">
               <label htmlFor="volume-range" className="font-medium text-[#3a3a3a] dark:text-[#e8eef6]">
-                Głośność (delikatny zakres)
+                Głośność aplikacji (10–100% głośności telefonu)
               </label>
               <span className="font-mono text-xs text-[#4b4f58] tabular-nums dark:text-[#9cb1ca]">
                 {Math.round(settings.volume * 100)}%

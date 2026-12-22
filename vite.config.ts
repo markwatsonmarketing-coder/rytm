@@ -7,6 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   return {
+    // Relative paths, so the app also works in a subfolder (GitHub Pages).
     base: './',
     plugins: [
       react(),
@@ -47,11 +48,12 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,txt,mp3}'],
-          navigateFallback: 'index.html',
+          // Narration and laugh clips are cached too, so the app works fully offline.
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,wav,mp3}'],
+          maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         },
         devOptions: {
-          enabled: false,
+          enabled: true,
           type: 'module',
         },
       }),
@@ -88,9 +90,9 @@ export default defineConfig(() => {
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: true,
+      hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      
+      watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };
 });

@@ -1,11 +1,20 @@
 import {LaughSoundId, SoundId, WakeAlarmSoundId} from '../types';
+import {resolveSongUrl} from './media';
 
+let songToken: object | null = null;
 let sharedAudioContext: AudioContext | null = null;
 let alarmLoopInterval: number | null = null;
 let activeHtmlAudio: HTMLAudioElement | null = null;
+let soundLevels: Record<string, number> = {};
 
-const laughBlobUrlCache = new Map<LaughSoundId, string>();
-const laughInFlight = new Map<LaughSoundId, Promise<string | null>>();
+export function setSoundLevels(levels: Record<string, number> = {}): void {
+  soundLevels = levels;
+}
+
+/** Master volume times the signal's own level. */
+export function signalVolume(id: string, volume: number): number {
+  return Math.max(0.01, Math.min(1, volume * (soundLevels[id] ?? 1)));
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -31,31 +40,9 @@ export function isLaughSound(sound: SoundId): sound is LaughSoundId {
   );
 }
 
-async function fetchLaughUrl(soundId: LaughSoundId): Promise<string | null> {
-  const cached = laughBlobUrlCache.get(soundId);
-  if (cached) return cached;
-
-  const existingPromise = laughInFlight.get(soundId);
-  if (existingPromise) return existingPromise;
-
-  const promise = (async () => {
-    try {
-      // Opcjonalny gotowy plik public/audio/<id>.mp3; bez niego gra syntetyczny śmiech.
-      const res = await fetch(`${import.meta.env.BASE_URL}audio/${soundId}.mp3`);
-      const type = res.headers.get('content-type') || '';
-      if (!res.ok || !type.startsWith('audio')) return null;
-      const url = URL.createObjectURL(await res.blob());
-      laughBlobUrlCache.set(soundId, url);
-      return url;
-    } catch {
-      return null;
-    } finally {
-      laughInFlight.delete(soundId);
-    }
-  })();
-
-  laughInFlight.set(soundId, promise);
-  return promise;
+/** Laugh clips are static files bundled with the app (public/laughs/<id>.wav). */
+function laughUrl(soundId: LaughSoundId): string {
+  return `${import.meta.env.BASE_URL}laughs/${soundId}.wav`;
 }
 
 /**
@@ -71,7 +58,7 @@ export function playWaterBeep(volume = 0.45): void {
   osc.frequency.setValueAtTime(660, now);
   osc.frequency.exponentialRampToValueAtTime(740, now + 0.08);
 
-  const peak = Math.max(0.02, Math.min(1, volume)) * 0.16;
+  const peak = signalVolume('water', volume) * 0.5;
   g.gain.setValueAtTime(0.0001, now);
   g.gain.linearRampToValueAtTime(peak, now + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
@@ -93,7 +80,7 @@ function playFallbackLaugh(sound: LaughSoundId, volume = 0.45): void {
   filter.frequency.setValueAtTime(sound === 'laugh_chuckle' ? 520 : 880, now);
   filter.Q.setValueAtTime(2.2, now);
   const master = ctx.createGain();
-  master.gain.setValueAtTime(Math.max(0.02, Math.min(1, volume)) * 0.18, now);
+  master.gain.setValueAtTime(Math.max(0.02, Math.min(1, volume)) * 0.5, now);
   filter.connect(master);
   master.connect(ctx.destination);
 
@@ -125,26 +112,24 @@ function playFallbackLaugh(sound: LaughSoundId, volume = 0.45): void {
 }
 
 /**
- * Plays one of 4 subtle human laugh clips (cached Gemini 3.8 TTS WAV) or 10 quiet synthesized chimes.
+ * Plays one of 4 subtle human laugh clips (bundled WAV files) or 10 quiet synthesized chimes.
  */
-export function playChime(sound: SoundId, volume = 0.45): void {
+export function playChime(sound: SoundId, masterVolume = 0.45): void {
+  const volume = signalVolume(sound, masterVolume);
   if (isLaughSound(sound)) {
     void (async () => {
-      const url = await fetchLaughUrl(sound);
-      if (url) {
-        try {
-          if (activeHtmlAudio) {
-            activeHtmlAudio.pause();
-            activeHtmlAudio = null;
-          }
-          const audio = new Audio(url);
-          audio.volume = Math.max(0.05, Math.min(1, volume * 0.62));
-          activeHtmlAudio = audio;
-          await audio.play();
-          return;
-        } catch {
-          // Fall back if autoplay blocked
+      try {
+        if (activeHtmlAudio) {
+          activeHtmlAudio.pause();
+          activeHtmlAudio = null;
         }
+        const audio = new Audio(laughUrl(sound));
+        audio.volume = volume;
+        activeHtmlAudio = audio;
+        await audio.play();
+        return;
+      } catch {
+        // File missing or autoplay blocked: use the synthesized laugh
       }
       playFallbackLaugh(sound, volume);
     })();
@@ -160,7 +145,7 @@ export function playChime(sound: SoundId, volume = 0.45): void {
   filter.type = 'lowpass';
   filter.frequency.setValueAtTime(1850, now);
 
-  const level = Math.max(0.01, Math.min(1, volume)) * 0.24;
+  const level = Math.max(0.01, Math.min(1, volume)) * 0.7;
   master.gain.setValueAtTime(level, now);
   filter.connect(master);
   master.connect(ctx.destination);
@@ -247,7 +232,7 @@ export function playWakeSound(sound: WakeAlarmSoundId, volume = 0.7): void {
   if (!ctx) return;
   const now = ctx.currentTime;
   const master = ctx.createGain();
-  master.gain.setValueAtTime(Math.max(0.05, Math.min(1, volume)) * 0.42, now);
+  master.gain.setValueAtTime(signalVolume(sound, volume) * 0.9, now);
   master.connect(ctx.destination);
 
   const tone = (
@@ -347,19 +332,44 @@ export function startWakeAlarmLoop(
 ): void {
   stopAlarmLoop();
   if (directAudioUrl) {
-    try {
-      const audio = new Audio(directAudioUrl);
-      audio.loop = true;
-      audio.volume = Math.max(0.1, Math.min(1, volume));
-      activeHtmlAudio = audio;
-      void audio.play().catch(() => {
-        // Fallback if browser blocks direct audio autoplay
-        playWakeSound('wake_chime_rise', volume);
-      });
-      return;
-    } catch {
-      // Fallback below
+    // Reserve the slot at once so stopAlarmLoop() can cancel a song that is still loading.
+    const token = {};
+    songToken = token;
+    void (async () => {
+      const src = await resolveSongUrl(directAudioUrl);
+      if (songToken !== token) return;
+      const fallback = () => {
+        if (songToken !== token) return;
+        playWakeSound(sound, volume);
+        alarmLoopInterval = window.setInterval(
+          () => playWakeSound(sound, volume),
+          3200
+        );
+      };
+      if (!src) {
+        fallback();
+        return;
+      }
+      try {
+        const audio = new Audio(src);
+        audio.loop = true;
+        audio.volume = signalVolume(sound, volume);
+        activeHtmlAudio = audio;
+        await audio.play();
+      } catch {
+        // File missing or browser blocked autoplay: ring with a standard sound instead
+        activeHtmlAudio = null;
+        fallback();
+      }
+    })();
+    if (vibrate && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      try {
+        navigator.vibrate([320, 180, 320, 180, 320]);
+      } catch {
+        // Ignore
+      }
     }
+    return;
   }
   const trigger = () => {
     playWakeSound(sound, volume);
@@ -376,6 +386,7 @@ export function startWakeAlarmLoop(
 }
 
 export function stopAlarmLoop(): void {
+  songToken = null;
   if (alarmLoopInterval !== null) {
     window.clearInterval(alarmLoopInterval);
     alarmLoopInterval = null;

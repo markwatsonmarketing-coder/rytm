@@ -1,7 +1,8 @@
 import {BellRing, Check, Clock, Play, RefreshCw, Volume2} from 'lucide-react';
-import React, {useState} from 'react';
+import React from 'react';
 import {ActiveAlarmPayload} from '../types';
-import {buildYouTubeEmbedUrl} from '../utils/media';
+import {startWakeAlarmLoop} from '../utils/audio';
+import {isDirectAudioUrl} from '../utils/media';
 
 interface AlarmModalProps {
   alarm: ActiveAlarmPayload;
@@ -20,10 +21,9 @@ export const AlarmModal: React.FC<AlarmModalProps> = ({
   onDismiss,
   onNextQuote,
 }) => {
-  const [audioReplayKey, setAudioReplayKey] = useState(0);
   const isWake = alarm.source === 'wake';
-  const youtubeEmbed =
-    isWake && alarm.youtubeUrl ? buildYouTubeEmbedUrl(alarm.youtubeUrl, true) : null;
+  const wakeSong =
+    isWake && alarm.youtubeUrl && isDirectAudioUrl(alarm.youtubeUrl) ? alarm.youtubeUrl : null;
 
   const sourceLabel =
     alarm.source === 'wake'
@@ -85,35 +85,26 @@ export const AlarmModal: React.FC<AlarmModalProps> = ({
           </div>
         )}
 
-        {/* Audio-only YouTube song playback (no visible video frame) */}
-        {youtubeEmbed && (
+        {/* Song playback (audio only); the button restarts it if the browser blocked autoplay */}
+        {wakeSong && (
           <div className="w-full space-y-2">
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-left backdrop-blur-sm">
               <div className="flex items-center gap-3 min-w-0">
                 <Volume2 className="h-5 w-5 shrink-0 text-[#6ec1e4]" />
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-white">
-                    Hej miśki, czas wstać
+                    {alarm.wakeSound === 'youtube_custom' ? 'Twoja piosenka' : 'Hej miśki, czas wstać'}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setAudioReplayKey((k) => k + 1)}
+                onClick={() => startWakeAlarmLoop(alarm.wakeSound || 'youtube_default', 0.8, false, wakeSong)}
                 className="shrink-0 rounded-lg bg-white/15 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-white/25"
               >
                 Włącz dźwięk
               </button>
             </div>
-            <iframe
-              key={audioReplayKey}
-              title="Dźwięk piosenki budzika"
-              src={youtubeEmbed}
-              allow="autoplay; encrypted-media"
-              tabIndex={-1}
-              aria-hidden="true"
-              className="pointer-events-none fixed -left-[9999px] top-0 h-[200px] w-[200px] opacity-0"
-            />
           </div>
         )}
 

@@ -1,51 +1,73 @@
 /**
- * Extracts a YouTube video ID from standard watch, share, embed, shorts, or music URLs.
+ * Audio sources for the wake-up song.
+ * A source is either a direct link to an audio file (.mp3/.wav/...), a file
+ * bundled with the app (e.g. "/songs/hej-miski-czas-wstac.mp3"), or the
+ * special value "idb:song" that points to a file the user picked on this device
+ * (kept in the browser's IndexedDB, nothing leaves the device).
  */
-export function extractYouTubeId(url: string): string | null {
-  if (!url) return null;
-  const trimmed = url.trim();
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) {
-    return trimmed;
-  }
-  try {
-    const parsed = new URL(trimmed);
-    const host = parsed.hostname.replace(/^www\./, '');
-    if (host === 'youtu.be') {
-      const id = parsed.pathname.split('/').filter(Boolean)[0];
-      return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
-    }
-    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'music.youtube.com') {
-      const v = parsed.searchParams.get('v');
-      if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
-      const parts = parsed.pathname.split('/').filter(Boolean);
-      if (parts[0] === 'embed' || parts[0] === 'shorts' || parts[0] === 'live') {
-        const id = parts[1];
-        return id && /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
-      }
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
 
-export function buildYouTubeEmbedUrl(url: string, autoplay = true): string | null {
-  const id = extractYouTubeId(url);
-  if (!id) return null;
-  const params = new URLSearchParams({
-    autoplay: autoplay ? '1' : '0',
-    controls: '0',
-    enablejsapi: '1',
-    rel: '0',
-    modestbranding: '1',
-    playsinline: '1',
-    loop: '1',
-    playlist: id,
-  });
-  return `https://www.youtube.com/embed/${id}?${params.toString()}`;
-}
+export const LOCAL_SONG_URL = 'idb:song';
+
+const DB_NAME = 'rytm-media';
+const STORE = 'files';
+const KEY = 'wake-song';
 
 export function isDirectAudioUrl(url: string): boolean {
   if (!url) return false;
-  return /\.(mp3|wav|ogg|m4a|aac)(\?.*)?$/i.test(url.trim());
+  const trimmed = url.trim();
+  if (trimmed === LOCAL_SONG_URL) return true;
+  return /\.(mp3|wav|ogg|m4a|aac)(\?.*)?$/i.test(trimmed);
+}
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function saveLocalSong(file: Blob): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(file, KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+export async function deleteLocalSong(): Promise<void> {
+  const db = await openDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(KEY);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  db.close();
+}
+
+async function loadLocalSong(): Promise<Blob | null> {
+  const db = await openDb();
+  const blob = await new Promise<Blob | null>((resolve, reject) => {
+    const req = db.transaction(STORE).objectStore(STORE).get(KEY);
+    req.onsuccess = () => resolve((req.result as Blob | undefined) ?? null);
+    req.onerror = () => reject(req.error);
+  });
+  db.close();
+  return blob;
+}
+
+/** Turns a stored source into something an <audio> element can play. */
+export async function resolveSongUrl(source: string): Promise<string | null> {
+  if (source.trim() !== LOCAL_SONG_URL) return source;
+  try {
+    const blob = await loadLocalSong();
+    return blob ? URL.createObjectURL(blob) : null;
+  } catch {
+    return null;
+  }
 }

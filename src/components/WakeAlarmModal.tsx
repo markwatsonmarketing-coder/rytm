@@ -3,7 +3,7 @@ import React, {useState} from 'react';
 import {WAKE_SOUND_OPTIONS, WEEKDAYS} from '../data/defaults';
 import {IsoWeekday, WakeAlarm, WakeAlarmSoundId} from '../types';
 import {playWakeSound} from '../utils/audio';
-import {extractYouTubeId, isDirectAudioUrl} from '../utils/media';
+import {isDirectAudioUrl, LOCAL_SONG_URL} from '../utils/media';
 import {createId} from '../utils/scheduler';
 
 interface WakeAlarmModalProps {
@@ -53,8 +53,8 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
     }
     if (sound === 'youtube_custom') {
       const url = customSongUrl.trim();
-      if (!url || (!extractYouTubeId(url) && !isDirectAudioUrl(url))) {
-        setError('Wklej poprawny link do piosenki z YouTube lub bezpośredni link do pliku audio (.mp3/.wav).');
+      if (!url || !isDirectAudioUrl(url)) {
+        setError('Najpierw wybierz plik z piosenką w zakładce Budzik albo wklej link do pliku audio (.mp3/.wav).');
         return;
       }
     }
@@ -173,9 +173,9 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
                 }}
                 className="min-h-[44px] flex-1 rounded-xl border border-[#d6dce4] bg-white px-3 text-sm text-[#3a3a3a] outline-none focus:border-[#0c3f80] dark:border-[#243955] dark:bg-[#0a1320] dark:text-[#e8eef6]"
               >
-                <optgroup label="Piosenka z YouTube">
+                <optgroup label="Piosenka">
                   <option value="youtube_default">Główna piosenka budzika (domyślna)</option>
-                  <option value="youtube_custom">Własna piosenka (wklej link)</option>
+                  <option value="youtube_custom">Własna piosenka (plik audio)</option>
                 </optgroup>
                 <optgroup label="10 standardowych budzików">
                   {standardSounds.map((opt) => (
@@ -188,7 +188,7 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
               {sound !== 'youtube_default' && sound !== 'youtube_custom' && (
                 <button
                   type="button"
-                  onClick={() => playWakeSound(sound, Math.max(0.5, volume))}
+                  onClick={() => playWakeSound(sound, volume)}
                   aria-label="Odsłuchaj budzik"
                   className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-[#d6dce4] bg-white text-[#0c3f80] hover:bg-[#f0f4fa] dark:border-[#243955] dark:bg-[#0a1320] dark:text-[#6ec1e4]"
                 >
@@ -205,10 +205,15 @@ export const WakeAlarmModal: React.FC<WakeAlarmModalProps> = ({
             )}
 
             {sound === 'youtube_custom' && (
-              <div>
+              <div className="space-y-1.5">
+                <p className="text-xs text-[#4b4f58] dark:text-[#9cb1ca]">
+                  {customSongUrl === LOCAL_SONG_URL
+                    ? 'Używany jest plik wybrany w zakładce Budzik.'
+                    : 'Plik wybierzesz w zakładce Budzik. Możesz też wkleić link do pliku .mp3/.wav.'}
+                </p>
                 <input
-                  type="url"
-                  placeholder="Wklej link z YouTube (np. https://www.youtube.com/watch?v=...)"
+                  type="text"
+                  placeholder="https://.../piosenka.mp3"
                   value={customSongUrl}
                   onChange={(e) => {
                     setCustomSongUrl(e.target.value);

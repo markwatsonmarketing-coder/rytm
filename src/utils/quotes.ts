@@ -1,4 +1,4 @@
-const QUOTES_ASSET_URL = `${import.meta.env.BASE_URL}assets/aistudio/quotes.txt`;
+const QUOTES_ASSET_URL = `${import.meta.env.BASE_URL}assets/aistudio/Paste_December_20__2026_-_10_32PM_176fea3d`;
 const QUOTES_CACHE_KEY = 'rytm_quotes_cache_v1';
 const QUOTES_DECK_KEY = 'rytm_quotes_deck_v1';
 

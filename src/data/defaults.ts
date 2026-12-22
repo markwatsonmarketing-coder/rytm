@@ -13,8 +13,9 @@ import {
   WaterReminderSettings,
 } from '../types';
 
-export const DEFAULT_WAKE_YOUTUBE_URL =
-  'https://www.youtube.com/watch?v=smHoA9rWrZw&list=RDsmHoA9rWrZw&start_radio=1';
+// Main wake-up song bundled with the app: put the file at public/songs/hej-miski-czas-wstac.mp3.
+// If the file is missing, the alarm rings with a standard sound instead.
+export const DEFAULT_WAKE_SONG_URL = `${import.meta.env.BASE_URL}songs/hej-miski-czas-wstac.mp3`;
 
 export const CATEGORY_LABELS: Record<ExerciseCategory, string> = {
   oddech: 'Oddech',
@@ -52,14 +53,14 @@ export const SOUND_OPTIONS: {id: SoundId; label: string; description: string; gr
 export const WAKE_SOUND_OPTIONS: {id: WakeAlarmSoundId; label: string; description: string; isYoutube?: boolean}[] = [
   {
     id: 'youtube_default',
-    label: 'Główna piosenka (YouTube)',
-    description: 'Domyślny utwór budzika z podanego linku',
+    label: 'Główna piosenka',
+    description: 'Hej miśki, czas wstać',
     isYoutube: true,
   },
   {
     id: 'youtube_custom',
-    label: 'Własna piosenka (YouTube / audio)',
-    description: 'Wklej własny link np. z YouTube',
+    label: 'Własna piosenka (plik audio)',
+    description: 'Plik z Twojego urządzenia albo link do pliku .mp3',
     isYoutube: true,
   },
   {id: 'wake_classic', label: 'Klasyczny budzik', description: 'Wyraźne, równomierne dzwonienie'},
@@ -84,6 +85,9 @@ export const WEEKDAYS: {day: IsoWeekday; short: string; full: string}[] = [
   {day: 7, short: 'Nd', full: 'Niedziela'},
 ];
 
+/** Exercises removed from the app; also dropped from data saved earlier. */
+export const REMOVED_EXERCISE_IDS = ['ex-grounding', 'ex-eyes-reset'];
+
 export const DEFAULT_EXERCISES: Exercise[] = [
   {
     id: 'ex-box-breath',
@@ -98,16 +102,6 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     personalNote: '',
   },
   {
-    id: 'ex-grounding',
-    title: 'Uziemienie 5-4-3-2-1',
-    category: 'uwaznosc',
-    durationMinutes: 3,
-    includeInRandom: true,
-    instructions:
-      'Zatrzymaj się na chwilę i nazwij w myślach: 5 rzeczy, które widzisz, 4, których możesz dotknąć, 3 dźwięki wokół siebie, 2 zapachy oraz 1 odczucie w ciele.',
-    personalNote: '',
-  },
-  {
     id: 'ex-body-scan',
     title: 'Szybki skan ciała',
     category: 'wyciszenie',
@@ -115,16 +109,6 @@ export const DEFAULT_EXERCISES: Exercise[] = [
     includeInRandom: true,
     instructions:
       'Przenieś uwagę kolejno na czoło, szczękę, barki, klatkę piersiową, brzuch i dłonie. Przy każdym obszarze puść zbędne napięcie na wydechu.',
-    personalNote: '',
-  },
-  {
-    id: 'ex-eyes-reset',
-    title: 'Reset wzroku 20-20-20',
-    category: 'koncentracja',
-    durationMinutes: 1,
-    includeInRandom: true,
-    instructions:
-      'Oderwij wzrok od ekranu. Spojrzyj na obiekt oddalony o co najmniej 6 metrów przez minimum 20 sekund, pozwalając oczom się rozluźnić i zamrugać kilka razy.',
     personalNote: '',
   },
   {
@@ -216,11 +200,12 @@ export const DEFAULT_RANDOM_RULES: RandomRule[] = [
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   defaultSound: 'bowl',
-  volume: 0.45,
+  volume: 1,
+  soundLevels: {},
   vibration: true,
   browserNotifications: false,
   snoozeMinutes: 5,
-  defaultWakeSongUrl: DEFAULT_WAKE_YOUTUBE_URL,
+  defaultWakeSongUrl: DEFAULT_WAKE_SONG_URL,
   customWakeSongUrl: '',
 };
 

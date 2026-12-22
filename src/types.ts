@@ -134,6 +134,8 @@ export interface AppSettings {
   theme: 'light' | 'dark';
   defaultSound: SoundId;
   volume: number; // 0..1
+  /** Own level of each signal (0.1..1), multiplied by `volume`. Missing = 1. */
+  soundLevels?: Record<string, number>;
   vibration: boolean;
   browserNotifications: boolean;
   snoozeMinutes: number;

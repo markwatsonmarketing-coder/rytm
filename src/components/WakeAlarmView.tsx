@@ -10,11 +10,18 @@ import {
   Square,
   Volume2,
 } from 'lucide-react';
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {WAKE_SOUND_OPTIONS} from '../data/defaults';
 import {WakeAlarm} from '../types';
-import {playWakeSound} from '../utils/audio';
-import {buildYouTubeEmbedUrl, extractYouTubeId, isDirectAudioUrl} from '../utils/media';
+import {playWakeSound, signalVolume} from '../utils/audio';
+import {
+  deleteLocalSong,
+  isDirectAudioUrl,
+  LOCAL_SONG_URL,
+  resolveSongUrl,
+  saveLocalSong,
+} from '../utils/media';
+import {SoundLevelSlider} from './SoundLevelSlider';
 import {formatDaysShort, getTimeWithSeconds, timeToMinutes} from '../utils/scheduler';
 
 interface WakeAlarmViewProps {
@@ -23,6 +30,8 @@ interface WakeAlarmViewProps {
   defaultSongUrl: string;
   customSongUrl: string;
   volume: number;
+  soundLevels: Record<string, number>;
+  onSoundLevel: (id: string, level: number) => void;
   currentQuote: string;
   wakeLockSupported: boolean;
   wakeLockActive: boolean;
@@ -42,6 +51,8 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
   defaultSongUrl,
   customSongUrl,
   volume,
+  soundLevels,
+  onSoundLevel,
   currentQuote,
   wakeLockSupported,
   wakeLockActive,
@@ -61,18 +72,76 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
   const sorted = [...wakeAlarms].sort((a, b) => timeToMinutes(a.time) - timeToMinutes(b.time));
   const soundLabel = (id: string) => WAKE_SOUND_OPTIONS.find((s) => s.id === id)?.label || id;
   const standardSounds = WAKE_SOUND_OPTIONS.filter((s) => !s.isYoutube);
-  const defaultEmbed = buildYouTubeEmbedUrl(defaultSongUrl, true);
 
-  const handleSaveCustomSong = (e: React.FormEvent) => {
+  const playerRef = useRef<HTMLAudioElement | null>(null);
+  const songFileRef = useRef<HTMLInputElement>(null);
+
+  const stopPlayer = () => {
+    if (playerRef.current) {
+      playerRef.current.pause();
+      playerRef.current = null;
+    }
+    setShowDefaultPlayer(false);
+  };
+
+  useEffect(() => () => playerRef.current?.pause(), []);
+
+  // Keep a song that is already playing in step with the sliders.
+  useEffect(() => {
+    if (playerRef.current) playerRef.current.volume = signalVolume('youtube_default', volume);
+  }, [volume, soundLevels]);
+
+  const toggleDefaultPlayer = async () => {
+    if (showDefaultPlayer) {
+      stopPlayer();
+      return;
+    }
+    const src = await resolveSongUrl(defaultSongUrl);
+    try {
+      if (!src) throw new Error('missing');
+      const audio = new Audio(src);
+      audio.volume = signalVolume('youtube_default', volume);
+      audio.onended = () => setShowDefaultPlayer(false);
+      await audio.play();
+      playerRef.current = audio;
+      setShowDefaultPlayer(true);
+      setSongFeedback('');
+    } catch {
+      setSongFeedback(
+        'Nie znaleziono pliku głównej piosenki. Dodaj go jako public/songs/hej-miski-czas-wstac.mp3 albo wybierz własny plik poniżej.'
+      );
+    }
+  };
+
+  const handlePickSongFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('audio/')) {
+      setSongFeedback('Wybierz plik dźwiękowy (np. .mp3, .m4a, .wav).');
+      return;
+    }
+    try {
+      await saveLocalSong(file);
+      setSongDraft(LOCAL_SONG_URL);
+      onUpdateCustomSongUrl(LOCAL_SONG_URL);
+      setSongFeedback(`Zapisano na tym urządzeniu: ${file.name}`);
+    } catch {
+      setSongFeedback('Nie udało się zapisać pliku w przeglądarce.');
+    }
+  };
+
+  const handleSaveCustomSong = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = songDraft.trim();
     if (!cleaned) {
+      await deleteLocalSong().catch(() => {});
       onUpdateCustomSongUrl('');
       setSongFeedback('Usunięto własną piosenkę.');
       return;
     }
-    if (!extractYouTubeId(cleaned) && !isDirectAudioUrl(cleaned)) {
-      setSongFeedback('Wklej poprawny link z YouTube lub bezpośredni link do pliku .mp3/.wav.');
+    if (!isDirectAudioUrl(cleaned)) {
+      setSongFeedback('Wklej link do pliku audio (.mp3/.wav) albo wybierz plik z urządzenia.');
       return;
     }
     onUpdateCustomSongUrl(cleaned);
@@ -87,7 +156,7 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
             Budzik
           </h1>
           <p className="mt-1 text-sm text-[#4b4f58] dark:text-[#9cb1ca]">
-            Poranny budzik z główną piosenką z YouTube, 10 standardowymi dźwiękami i losowym cytatem na ekranie.
+            Poranny budzik z główną piosenką, 10 standardowymi dźwiękami i losowym cytatem na ekranie.
           </p>
         </div>
 
@@ -250,24 +319,12 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
               <p className="mt-1 text-xs font-medium text-[#3a3a3a] dark:text-[#dcebf6]">
                 Hej miśki, czas wstać
               </p>
-              <p className="mt-0.5 break-all text-[11px] text-[#4b4f58] dark:text-[#9cb1ca]">
-                {defaultSongUrl}
-              </p>
             </div>
-            <a
-              href={defaultSongUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Otwórz piosenkę na YouTube"
-              className="flex min-h-[38px] min-w-[38px] shrink-0 items-center justify-center rounded-xl border border-[#d6dce4] text-[#0c3f80] hover:bg-[#f0f4fa] dark:border-[#243955] dark:text-[#6ec1e4]"
-            >
-              <ExternalLink className="h-4 w-4" />
-            </a>
           </div>
 
           <button
             type="button"
-            onClick={() => setShowDefaultPlayer((v) => !v)}
+            onClick={() => void toggleDefaultPlayer()}
             className={`mt-4 inline-flex min-h-[42px] items-center gap-2 rounded-xl px-4 text-xs font-medium transition-colors ${
               showDefaultPlayer
                 ? 'border border-[#0c3f80] bg-[#e8f0fa] text-[#0c3f80] dark:border-[#6ec1e4] dark:bg-[#172c47] dark:text-[#e8eef6]'
@@ -287,7 +344,7 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
             )}
           </button>
 
-          {showDefaultPlayer && defaultEmbed && (
+          {showDefaultPlayer && (
             <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-[#0c3f80]/15 bg-[#f7f9fc] px-4 py-3 dark:border-[#6ec1e4]/25 dark:bg-[#0a1320]">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="flex h-5 items-end gap-0.5 shrink-0" aria-hidden="true">
@@ -301,26 +358,48 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
                   </p>
                 </div>
               </div>
-              <iframe
-                title="Dźwięk głównej piosenki budzika"
-                src={defaultEmbed}
-                allow="autoplay; encrypted-media"
-                tabIndex={-1}
-                aria-hidden="true"
-                className="pointer-events-none fixed -left-[9999px] top-0 h-[200px] w-[200px] opacity-0"
-              />
             </div>
           )}
 
+          <SoundLevelSlider
+            name="główna piosenka"
+            level={soundLevels.youtube_default}
+            onChange={(v) => onSoundLevel('youtube_default', v)}
+          />
+
           <form onSubmit={handleSaveCustomSong} className="mt-6 border-t border-[#ececec] pt-5 dark:border-[#1c2d45]">
             <label htmlFor="custom-wake-url" className="block text-sm font-medium text-[#3a3a3a] dark:text-[#e8eef6]">
-              Własna piosenka (np. link z YouTube)
+              Własna piosenka (plik z tego urządzenia)
             </label>
+            <input
+              ref={songFileRef}
+              type="file"
+              accept="audio/*"
+              onChange={(e) => void handlePickSongFile(e)}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => songFileRef.current?.click()}
+              className="mt-2 inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0c3f80] px-4 text-xs font-medium text-white hover:bg-[#00337f] dark:bg-[#6ec1e4] dark:text-[#0a1320]"
+            >
+              <Music className="h-3.5 w-3.5" />
+              Wybierz plik z piosenką
+            </button>
+            <p className="mt-3 text-xs text-[#4b4f58] dark:text-[#9cb1ca]">Głośność własnej piosenki:</p>
+            <SoundLevelSlider
+              name="własna piosenka"
+              level={soundLevels.youtube_custom}
+              onChange={(v) => onSoundLevel('youtube_custom', v)}
+            />
+            <p className="mt-3 text-xs text-[#4b4f58] dark:text-[#9cb1ca]">
+              Albo wklej link do pliku .mp3/.wav:
+            </p>
             <div className="mt-2 flex flex-col gap-2 sm:flex-row">
               <input
                 id="custom-wake-url"
-                type="url"
-                placeholder="https://www.youtube.com/watch?v=..."
+                type="text"
+                placeholder="https://.../piosenka.mp3"
                 value={songDraft}
                 onChange={(e) => {
                   setSongDraft(e.target.value);
@@ -355,11 +434,11 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
 
           <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
             {standardSounds.map((opt) => (
+              <div key={opt.id} className="min-w-0">
               <button
-                key={opt.id}
                 type="button"
-                onClick={() => playWakeSound(opt.id, Math.max(0.55, volume))}
-                className="flex min-h-[46px] items-center justify-between gap-2 rounded-xl border border-[#e5e5e5] bg-[#f7f9fc] px-3.5 py-2 text-left transition-colors hover:border-[#0c3f80] hover:bg-[#e8f0fa] dark:border-[#1c2d45] dark:bg-[#0a1320] dark:hover:border-[#6ec1e4] dark:hover:bg-[#172c47]"
+                onClick={() => playWakeSound(opt.id, volume)}
+                className="flex min-h-[46px] w-full items-center justify-between gap-2 rounded-xl border border-[#e5e5e5] bg-[#f7f9fc] px-3.5 py-2 text-left transition-colors hover:border-[#0c3f80] hover:bg-[#e8f0fa] dark:border-[#1c2d45] dark:bg-[#0a1320] dark:hover:border-[#6ec1e4] dark:hover:bg-[#172c47]"
               >
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-[#3a3a3a] dark:text-[#e8eef6]">
@@ -371,6 +450,13 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
                 </div>
                 <Volume2 className="h-4 w-4 shrink-0 text-[#0c3f80] dark:text-[#6ec1e4]" />
               </button>
+              <SoundLevelSlider
+                name={opt.label}
+                level={soundLevels[opt.id]}
+                onChange={(v) => onSoundLevel(opt.id, v)}
+                onPreview={() => playWakeSound(opt.id, volume)}
+              />
+              </div>
             ))}
           </div>
         </section>

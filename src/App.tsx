@@ -32,7 +32,7 @@ import {TodayView} from './components/TodayView';
 import {WakeAlarmModal} from './components/WakeAlarmModal';
 import {WakeAlarmView} from './components/WakeAlarmView';
 import {WaterToast} from './components/WaterToast';
-import {createInitialState, DEFAULT_WAKE_YOUTUBE_URL} from './data/defaults';
+import {createInitialState, DEFAULT_WAKE_SONG_URL} from './data/defaults';
 import {
   ActiveAlarmPayload,
   AppSettings,
@@ -53,7 +53,7 @@ import {
   startAlarmLoop,
   startWakeAlarmLoop,
   stopAlarmLoop,
-  unlockAudio,
+  unlockAudio, setSoundLevels,
 } from './utils/audio';
 import {
   acquireScreenWakeLock,
@@ -85,7 +85,7 @@ import {
 const NAV_ITEMS: {id: NavTab; label: string; icon: typeof CalendarClock}[] = [
   {id: 'today', label: 'Dziś', icon: CalendarClock},
   {id: 'wake', label: 'Budzik', icon: Bell},
-  {id: 'manual', label: 'Alarmy', icon: AlarmClock},
+  {id: 'manual', label: 'Przypominajka', icon: AlarmClock},
   {id: 'random', label: 'Losowe', icon: Shuffle},
   {id: 'library', label: 'Baza', icon: BookOpen},
   {id: 'settings', label: 'Więcej', icon: Settings},
@@ -257,30 +257,14 @@ export default function App() {
     setActiveAlarm(payload);
     if (payload.source === 'wake') {
       const wakeSound = payload.wakeSound || 'youtube_default';
-      if (payload.youtubeUrl && !isDirectAudioUrl(payload.youtubeUrl)) {
-        // YouTube embed plays its own audio track inside AlarmModal
-        stopAlarmLoop();
-        if (
-          stateRef.current.settings.vibration &&
-          typeof navigator !== 'undefined' &&
-          'vibrate' in navigator
-        ) {
-          try {
-            navigator.vibrate([320, 180, 320]);
-          } catch {
-            // Ignore
-          }
-        }
-      } else {
-        startWakeAlarmLoop(
-          wakeSound,
-          Math.max(0.55, stateRef.current.settings.volume),
-          stateRef.current.settings.vibration,
-          payload.youtubeUrl && isDirectAudioUrl(payload.youtubeUrl)
-            ? payload.youtubeUrl
-            : undefined
-        );
-      }
+      startWakeAlarmLoop(
+        wakeSound,
+        stateRef.current.settings.volume,
+        stateRef.current.settings.vibration,
+        payload.youtubeUrl && isDirectAudioUrl(payload.youtubeUrl)
+          ? payload.youtubeUrl
+          : undefined
+      );
       void showSystemNotification(
         `Rytm · Budzik ${payload.scheduledTime}`,
         payload.quote ? `„${payload.quote}”` : payload.title,
@@ -376,7 +360,7 @@ export default function App() {
       if (quote) setCurrentQuote(quote);
       const songUrl =
         wake.sound === 'youtube_default'
-          ? currentState.settings.defaultWakeSongUrl || DEFAULT_WAKE_YOUTUBE_URL
+          ? currentState.settings.defaultWakeSongUrl || DEFAULT_WAKE_SONG_URL
           : wake.sound === 'youtube_custom'
             ? wake.customSongUrl || currentState.settings.customWakeSongUrl
             : undefined;
@@ -675,7 +659,7 @@ export default function App() {
     if (quote) setCurrentQuote(quote);
     const youtubeUrl =
       sound === 'youtube_default'
-        ? state.settings.defaultWakeSongUrl || DEFAULT_WAKE_YOUTUBE_URL
+        ? state.settings.defaultWakeSongUrl || DEFAULT_WAKE_SONG_URL
         : sound === 'youtube_custom'
           ? target?.customSongUrl || state.settings.customWakeSongUrl
           : undefined;
@@ -1003,6 +987,17 @@ export default function App() {
     }));
   };
 
+  useEffect(() => {
+    setSoundLevels(state.settings.soundLevels);
+  }, [state.settings.soundLevels]);
+
+  const handleSoundLevel = (id: string, level: number) => {
+    setState((prev) => ({
+      ...prev,
+      settings: {...prev.settings, soundLevels: {...prev.settings.soundLevels, [id]: level}},
+    }));
+  };
+
   const handleUpdateSettings = (patch: Partial<AppSettings>) => {
     setState((prev) => ({
       ...prev,
@@ -1138,9 +1133,11 @@ export default function App() {
           <WakeAlarmView
             now={now}
             wakeAlarms={state.wakeAlarms}
-            defaultSongUrl={state.settings.defaultWakeSongUrl || DEFAULT_WAKE_YOUTUBE_URL}
+            defaultSongUrl={state.settings.defaultWakeSongUrl || DEFAULT_WAKE_SONG_URL}
             customSongUrl={state.settings.customWakeSongUrl || ''}
             volume={state.settings.volume}
+            soundLevels={state.settings.soundLevels || {}}
+            onSoundLevel={handleSoundLevel}
             currentQuote={currentQuote}
             wakeLockSupported={isWakeLockSupported()}
             wakeLockActive={wakeLockActive}
@@ -1216,6 +1213,7 @@ export default function App() {
             waterReminder={state.waterReminder}
             history={state.history}
             onUpdateSettings={handleUpdateSettings}
+            onSoundLevel={handleSoundLevel}
             onUpdateWaterReminder={handleUpdateWaterReminder}
             onRequestNotifications={handleRequestNotifications}
             onBuildBackupJson={() => exportStateAsJson(state)}
@@ -1320,7 +1318,7 @@ export default function App() {
       {editingWakeAlarm && (
         <WakeAlarmModal
           existing={editingWakeAlarm === 'new' ? undefined : editingWakeAlarm}
-          defaultSongUrl={state.settings.defaultWakeSongUrl || DEFAULT_WAKE_YOUTUBE_URL}
+          defaultSongUrl={state.settings.defaultWakeSongUrl || DEFAULT_WAKE_SONG_URL}
           defaultCustomSongUrl={state.settings.customWakeSongUrl || ''}
           volume={state.settings.volume}
           onSave={handleSaveWakeAlarm}

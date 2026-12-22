@@ -27,7 +27,7 @@ export const ManualAlarmsView: React.FC<ManualAlarmsViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-[#0c3f80] dark:text-[#e8eef6]">
-            Alarmy ręczne
+            Przypominajka
           </h1>
           <p className="mt-1 text-sm text-[#4b4f58] dark:text-[#9cb1ca]">
             Ustaw dokładne godziny jak w zwykłym budziku w telefonie oraz własne opisy ćwiczeń.

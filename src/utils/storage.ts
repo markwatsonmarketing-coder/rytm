@@ -1,4 +1,4 @@
-import {createInitialState} from '../data/defaults';
+import {createInitialState, REMOVED_EXERCISE_IDS} from '../data/defaults';
 import {AppState} from '../types';
 
 const STORAGE_KEY = 'rytm_app_state_v3';
@@ -19,7 +19,7 @@ export function loadAppState(): AppState {
     return {
       exercises:
         Array.isArray(parsed.exercises) && parsed.exercises.length > 0
-          ? parsed.exercises
+          ? parsed.exercises.filter((e) => !REMOVED_EXERCISE_IDS.includes(e.id))
           : defaults.exercises,
       manualAlarms: Array.isArray(parsed.manualAlarms)
         ? parsed.manualAlarms
@@ -93,7 +93,7 @@ export function parseImportedState(raw: string): AppState | null {
     return {
       exercises:
         Array.isArray(payload.exercises) && payload.exercises.length > 0
-          ? payload.exercises
+          ? payload.exercises.filter((e) => !REMOVED_EXERCISE_IDS.includes(e.id))
           : defaults.exercises,
       manualAlarms: Array.isArray(payload.manualAlarms) ? payload.manualAlarms : [],
       wakeAlarms: Array.isArray(payload.wakeAlarms)
