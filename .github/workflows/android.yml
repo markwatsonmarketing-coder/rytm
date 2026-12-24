@@ -20,9 +20,17 @@ jobs:
           java-version: 21
       - run: npm ci
       - run: npm run build
-      - run: npx cap sync android
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      # On failure the end of the log becomes an annotation, readable without signing in.
+      - name: Synchronizuj projekt Androida
+        shell: bash
+        run: |
+          npx cap sync android 2>&1 | tee sync.log || { echo "::error::$(tail -n 25 sync.log | tr '\n' ' ')"; exit 1; }
+      - name: Zbuduj APK
+        shell: bash
         working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon 2>&1 | tee build.log || { echo "::error::$(grep -E -A6 'error:|wrong|FAILURE' build.log | head -n 40 | tr '\n' ' ')"; exit 1; }
       - name: Opublikuj plik APK
         env:
           GH_TOKEN: ${{ github.token }}
