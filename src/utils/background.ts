@@ -1,3 +1,4 @@
+import {Capacitor} from '@capacitor/core';
 import {IsoWeekday, ManualAlarm, WakeAlarm} from '../types';
 
 const ICS_DAY_MAP: Record<IsoWeekday, string> = {
@@ -136,6 +137,8 @@ export async function showSystemNotification(
   body: string,
   tag: string
 ): Promise<void> {
+  // The Android app gets its notifications from the system alarms.
+  if (Capacitor.isNativePlatform()) return;
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 

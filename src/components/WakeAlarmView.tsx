@@ -14,6 +14,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {WAKE_SOUND_OPTIONS} from '../data/defaults';
 import {WakeAlarm} from '../types';
 import {playWakeSound, signalVolume} from '../utils/audio';
+import {isNativeApp, syncNativeSong} from '../utils/nativeAlarms';
 import {
   deleteLocalSong,
   isDirectAudioUrl,
@@ -123,6 +124,7 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
     }
     try {
       await saveLocalSong(file);
+      await syncNativeSong();
       setSongDraft(LOCAL_SONG_URL);
       onUpdateCustomSongUrl(LOCAL_SONG_URL);
       setSongFeedback(`Zapisano na tym urządzeniu: ${file.name}`);
@@ -462,7 +464,8 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
         </section>
       </div>
 
-      {/* Background operation & honest OS limitation guidance */}
+      {/* Background operation & honest OS limitation guidance (browser only) */}
+      {!isNativeApp && (
       <section className="rounded-3xl border border-[#e5e5e5] bg-white p-6 dark:border-[#1c2d45] dark:bg-[#101c2d]">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="max-w-2xl space-y-1.5">
@@ -504,6 +507,7 @@ export const WakeAlarmView: React.FC<WakeAlarmViewProps> = ({
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 };

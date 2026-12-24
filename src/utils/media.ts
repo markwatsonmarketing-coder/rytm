@@ -50,7 +50,7 @@ export async function deleteLocalSong(): Promise<void> {
   db.close();
 }
 
-async function loadLocalSong(): Promise<Blob | null> {
+export async function loadLocalSong(): Promise<Blob | null> {
   const db = await openDb();
   const blob = await new Promise<Blob | null>((resolve, reject) => {
     const req = db.transaction(STORE).objectStore(STORE).get(KEY);

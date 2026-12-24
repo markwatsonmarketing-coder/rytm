@@ -64,6 +64,15 @@ import {
   WakeLockHandle,
 } from './utils/background';
 import {isDirectAudioUrl} from './utils/media';
+import {
+  isNativeApp,
+  plannedSlots,
+  saveNativeBackup,
+  stopNativeRinging,
+  syncNativeAlarms,
+  syncNativeSong,
+} from './utils/nativeAlarms';
+import {NativeAlarmCard} from './components/NativeAlarmCard';
 import {loadAllQuotes, pickRandomQuote} from './utils/quotes';
 import {
   buildTodayManualTimeline,
@@ -100,7 +109,10 @@ function ensureTodaySlots(current: AppState, date: Date = new Date()): AppState 
   for (const rule of current.randomRules) {
     const existingForRule = nextSlots.filter((s) => s.ruleId === rule.id);
     if (rule.enabled && rule.days.includes(weekday) && existingForRule.length === 0) {
-      const created = generateRandomSlotsForRule(rule, current.exercises, todayKey, weekday, []);
+      const planned = plannedSlots(rule.id, todayKey);
+      const created = planned.length
+        ? planned
+        : generateRandomSlotsForRule(rule, current.exercises, todayKey, weekday, []);
       if (created.length > 0) {
         nextSlots = [...nextSlots, ...created];
         changed = true;
@@ -255,6 +267,8 @@ export default function App() {
 
   const triggerAlarm = useCallback((payload: ActiveAlarmPayload) => {
     setActiveAlarm(payload);
+    // In the Android app the system rings, so the web player stays silent.
+    if (isNativeApp) return;
     if (payload.source === 'wake') {
       const wakeSound = payload.wakeSound || 'youtube_default';
       startWakeAlarmLoop(
@@ -286,6 +300,43 @@ export default function App() {
   }, []);
 
   useEffect(() => () => stopAlarmLoop(), []);
+
+  // Android app: keep the system alarms in step with what is set here.
+  const {wakeAlarms, manualAlarms, randomRules, randomSlots, waterReminder, settings} = state;
+  useEffect(() => {
+    void syncNativeAlarms(stateRef.current, snoozed);
+  }, [wakeAlarms, manualAlarms, randomRules, randomSlots, waterReminder, settings, snoozed]);
+
+  useEffect(() => {
+    void syncNativeSong();
+  }, [settings.customWakeSongUrl]);
+
+  // Closing the alarm window in the app also silences the system alarm.
+  const hadAlarmRef = useRef(false);
+  useEffect(() => {
+    if (!activeAlarm && hadAlarmRef.current) stopNativeRinging();
+    hadAlarmRef.current = activeAlarm !== null;
+  }, [activeAlarm]);
+
+  const handleTestInOneMinute = () => {
+    const fireAtMs = Date.now() + 60_000;
+    setSnoozed((prev) => [
+      ...prev.filter((item) => item.id !== 'test'),
+      {
+        id: 'test',
+        fireAtMs,
+        payload: {
+          id: 'test',
+          source: 'wake',
+          scheduledTime: getTimeHHMM(new Date(fireAtMs)),
+          title: 'Test budzika',
+          description: 'Jeśli to słyszysz, budzik działa.',
+          durationMinutes: 1,
+          wakeSound: 'youtube_default',
+        },
+      },
+    ]);
+  };
 
   // Main scheduler loop (runs every second + catches up 1 minute if browser tab was throttled)
   const checkSchedules = useCallback(() => {
@@ -323,7 +374,7 @@ export default function App() {
           ...prev,
           lastTriggeredKeys: [...prev.lastTriggeredKeys, waterKey],
         }));
-        playWaterBeep(currentState.settings.volume);
+        if (!isNativeApp) playWaterBeep(currentState.settings.volume);
         setShowWaterToast(true);
         void showSystemNotification('Rytm · Picie wody', 'Czas na łyk wody.', waterKey);
       }
@@ -425,7 +476,7 @@ export default function App() {
       }));
 
       if (rule.alertMode === 'sound_only') {
-        playChime(slot.sound, currentState.settings.volume);
+        if (!isNativeApp) playChime(slot.sound, currentState.settings.volume);
         if (
           currentState.settings.vibration &&
           typeof navigator !== 'undefined' &&
@@ -1026,6 +1077,14 @@ export default function App() {
 
   const handleExportJson = () => {
     const content = exportStateAsJson(state);
+    if (isNativeApp) {
+      void saveNativeBackup(`rytm-kopia-${getDateKey(new Date())}.json`, content).then(
+        () => setSoundOnlyNotice('Kopia zapisana w folderze „Pobrane”.'),
+        () => setSoundOnlyNotice('Nie udało się zapisać kopii.')
+      );
+      window.setTimeout(() => setSoundOnlyNotice(null), 5000);
+      return;
+    }
     const blob = new Blob([content], {type: 'application/json'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -1127,6 +1186,12 @@ export default function App() {
             onMarkEntryDone={handleMarkEntryDone}
             onOpenIntro={() => setShowIntro(true)}
           />
+        )}
+
+        {activeTab === 'wake' && isNativeApp && (
+          <div className="mb-6">
+            <NativeAlarmCard onTest={handleTestInOneMinute} />
+          </div>
         )}
 
         {activeTab === 'wake' && (

@@ -30,6 +30,12 @@ Folder `dist/` możesz wgrać na dowolny hosting plików statycznych.
 Przeglądarka nie pozwala stronie wybudzić telefonu po całkowitym zamknięciu aplikacji.
 Do niezawodnej pobudki użyj trybu „Czuwanie przy łóżku” albo eksportu do kalendarza (.ics).
 
+## Aplikacja na Androida
+
+Plik `Rytm.apk` buduje GitHub i dodaje go w zakładce Releases. Budziki ustawia system
+(katalog `android/`), więc dzwonią przy zamkniętej aplikacji. To wersja testowa:
+przed instalacją nowszej trzeba odinstalować starą, najpierw robiąc kopię w zakładce „Więcej”.
+
 ## Licencje dźwięków
 
 - `public/laughs/*` - fragmenty nagrania "Group giggling" (Nocturnal_Vanguard / AuraVoice, opengameart.org/content/group-giggling), licencja CC0 - zastąpione nagraniami z ElevenLabs (głos Olivia), głośność wyrównana.
